@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Stopwatch App</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Segoe UI', system-ui, sans-serif; background: #0f172a; color: white; min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 2rem; }
+  .card { background: #1e293b; border: 1px solid #334155; border-radius: 24px; padding: 3rem 2.5rem; width: 100%; max-width: 420px; text-align: center; box-shadow: 0 25px 60px rgba(0,0,0,0.4); }
+  h1 { font-size: 1rem; font-weight: 600; letter-spacing: 2px; text-transform: uppercase; color: #64748b; margin-bottom: 2.5rem; }
+  .display { font-size: clamp(3rem, 14vw, 5rem); font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: -2px; color: white; margin-bottom: 0.3rem; font-family: 'Courier New', monospace; }
+  .ms { font-size: 1.5rem; color: #38bdf8; font-family: 'Courier New', monospace; margin-bottom: 2.5rem; }
+  .controls { display: flex; gap: 1rem; justify-content: center; margin-bottom: 2rem; }
+  button { padding: 0.75rem 1.8rem; border-radius: 50px; border: none; font-size: 0.95rem; font-weight: 600; cursor: pointer; transition: all 0.2s; }
+  #startBtn { background: #22c55e; color: white; }
+  #startBtn:hover { background: #16a34a; transform: scale(1.04); }
+  #startBtn.running { background: #ef4444; }
+  #startBtn.running:hover { background: #dc2626; }
+  #lapBtn { background: #334155; color: #94a3b8; }
+  #lapBtn:hover { background: #475569; color: white; }
+  #lapBtn:disabled { opacity: 0.3; cursor: not-allowed; }
+  #resetBtn { background: #334155; color: #94a3b8; }
+  #resetBtn:hover { background: #475569; color: white; }
+  .laps { max-height: 200px; overflow-y: auto; margin-top: 0.5rem; }
+  .laps::-webkit-scrollbar { width: 4px; }
+  .laps::-webkit-scrollbar-track { background: transparent; }
+  .laps::-webkit-scrollbar-thumb { background: #475569; border-radius: 2px; }
+  .lap-item { display: flex; justify-content: space-between; padding: 0.5rem 0.8rem; border-radius: 8px; font-size: 0.88rem; font-family: 'Courier New', monospace; }
+  .lap-item:nth-child(odd) { background: #0f172a; }
+  .lap-num { color: #64748b; }
+  .lap-time { color: #38bdf8; font-weight: 600; }
+  .lap-diff { color: #94a3b8; font-size: 0.78rem; }
+  .laps-label { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 1px; color: #475569; margin-bottom: 0.5rem; display: none; }
+</style>
+</head>
+<body>
+<div class="card">
+  <h1>⏱ Stopwatch</h1>
+  <div class="display" id="display">00:00</div>
+  <div class="ms" id="ms">.00</div>
+  <div class="controls">
+    <button id="startBtn" onclick="toggleStart()">Start</button>
+    <button id="lapBtn" onclick="addLap()" disabled>Lap</button>
+    <button id="resetBtn" onclick="reset()">Reset</button>
+  </div>
+  <div class="laps-label" id="lapsLabel">Laps</div>
+  <div class="laps" id="laps"></div>
+</div>
+
+<script>
+  let startTime, elapsed = 0, timer, running = false, laps = [], lastLapTime = 0;
+
+  function toggleStart() {
+    if (!running) {
+      startTime = Date.now() - elapsed;
+      timer = setInterval(update, 10);
+      running = true;
+      document.getElementById('startBtn').textContent = 'Stop';
+      document.getElementById('startBtn').classList.add('running');
+      document.getElementById('lapBtn').disabled = false;
+    } else {
+      clearInterval(timer);
+      running = false;
+      document.getElementById('startBtn').textContent = 'Start';
+      document.getElementById('startBtn').classList.remove('running');
+      document.getElementById('lapBtn').disabled = true;
+    }
+  }
+
+  function update() {
+    elapsed = Date.now() - startTime;
+    const m = Math.floor(elapsed / 60000);
+    const s = Math.floor((elapsed % 60000) / 1000);
+    const ms = Math.floor((elapsed % 1000) / 10);
+    document.getElementById('display').textContent = `${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
+    document.getElementById('ms').textContent = `.${String(ms).padStart(2,'0')}`;
+  }
+
+  function addLap() {
+    const lapTime = elapsed - lastLapTime;
+    laps.push({ total: elapsed, split: lapTime });
+    lastLapTime = elapsed;
+    renderLaps();
+    document.getElementById('lapsLabel').style.display = 'block';
+  }
+
+  function renderLaps() {
+    const container = document.getElementById('laps');
+    container.innerHTML = [...laps].reverse().map((l, i) => {
+      const n = laps.length - i;
+      return `<div class="lap-item">
+        <span class="lap-num">Lap ${n}</span>
+        <span class="lap-diff">+${fmt(l.split)}</span>
+        <span class="lap-time">${fmt(l.total)}</span>
+      </div>`;
+    }).join('');
+  }
+
+  function fmt(ms) {
+    const m = Math.floor(ms / 60000);
+    const s = Math.floor((ms % 60000) / 1000);
+    const cs = Math.floor((ms % 1000) / 10);
+    return `${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}.${String(cs).padStart(2,'0')}`;
+  }
+
+  function reset() {
+    clearInterval(timer);
+    running = false; elapsed = 0; laps = []; lastLapTime = 0;
+    document.getElementById('display').textContent = '00:00';
+    document.getElementById('ms').textContent = '.00';
+    document.getElementById('startBtn').textContent = 'Start';
+    document.getElementById('startBtn').classList.remove('running');
+    document.getElementById('lapBtn').disabled = true;
+    document.getElementById('laps').innerHTML = '';
+    document.getElementById('lapsLabel').style.display = 'none';
+  }
+</script>
+</body>
+</html>
